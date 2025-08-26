@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Línea del tiempo de Redes Sociales</title>
+  <style>
+    :root{
+      --bg: #0f172a;            /* slate-900 */
+      --panel: #111827cc;       /* gray-900 alpha */
+      --card: #111827;          /* gray-900 */
+      --muted: #94a3b8;         /* slate-400 */
+      --text: #e5e7eb;          /* gray-200 */
+      --accent: #22d3ee;        /* cyan-400 */
+      --accent-2: #a78bfa;      /* violet-400 */
+      --ring: #334155;          /* slate-700 */
+      --ok: #34d399;            /* emerald-400 */
+      --warn: #fbbf24;          /* amber-400 */
+    }
+
+    *{ box-sizing: border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell,
+      "Noto Sans", "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 0%, #111827 0%, var(--bg) 45%) no-repeat fixed;
+      color: var(--text);
+    }
+
+    .wrap{ max-width: 1100px; margin: 0 auto; padding: 32px 18px 64px; }
+
+    header{
+      display:grid; gap:10px; margin-bottom: 18px;
+    }
+
+    .title{ font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; letter-spacing: .3px; }
+    .subtitle{ color: var(--muted); font-size: clamp(.95rem, 2vw, 1.05rem); }
+
+    /* Controls */
+    .controls{
+      position: sticky; top:0; z-index: 5; backdrop-filter: blur(8px);
+      background: linear-gradient(#0f172aee, #0f172a88 70%, transparent);
+      padding: 12px 0 10px; margin-bottom: 6px;
+      border-bottom: 1px solid var(--ring);
+    }
+    .controls .bar{
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+
+    .chip{ --c: var(--accent); border:1px solid var(--c); color:var(--c);
+      padding:.5rem .9rem; border-radius: 999px; cursor: pointer; user-select: none;
+      font-weight: 600; font-size:.95rem; transition: transform .15s ease, background .2s ease, color .2s ease;}
+
+    .chip:hover{ transform: translateY(-1px); }
+
+    .chip input{ display:none; }
+    .chip:has(input:checked){ background: var(--c); color:#0b1220; }
+
+    /* decade colors */
+    .chip[data-for="d1990"]{ --c: #60a5fa; }
+    .chip[data-for="d2000"]{ --c: #22d3ee; }
+    .chip[data-for="d2010"]{ --c: #a78bfa; }
+    .chip[data-for="d2020"]{ --c: #34d399; }
+
+    /* Dark/Light toggle */
+    .theme{ margin-left:auto; }
+    .toggle{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+    .toggle input{ display:none; }
+    .switch{ width:48px; height:28px; border-radius:999px; background:#0b1220; border:1px solid var(--ring); position:relative; }
+    .thumb{ width:20px; height:20px; border-radius:999px; background:#e5e7eb; position:absolute; top:3px; left:4px; transition: left .2s ease; }
+    .toggle:has(input:checked) .thumb{ left:24px; }
+
+    /* Timeline */
+    .timeline{
+      position: relative; padding-left: 24px; margin-top: 16px;
+    }
+    .timeline::before{
+      content:""; position:absolute; left:8px; top:0; bottom:0; width:2px; background: linear-gradient(180deg, var(--ring), transparent 80%);
+    }
+
+    .year-block{ margin: 24px 0 8px; padding-left: 8px; color: var(--muted); font-weight: 700; letter-spacing:.6px; text-transform: uppercase; font-size: .9rem; }
+
+    .item{
+      position: relative; margin: 10px 0 12px 0; padding: 14px 16px 14px 16px; border-radius: 16px; border:1px solid var(--ring);
+      background: linear-gradient(180deg, #0b1220, var(--card)); box-shadow: 0 4px 18px rgba(0,0,0,.25);
+    }
+    .item::before{
+      content:""; position:absolute; left:-18px; top:18px; width:10px; height:10px; border:2px solid var(--accent);
+      background:#0b1220; border-radius:999px; box-shadow:0 0 0 3px #0b122055;
+    }
+
+    .item h3{ margin:0 0 4px; font-size:1.05rem; }
+    .item .meta{ display:flex; gap:8px; align-items:center; color: var(--muted); font-size:.9rem; margin-bottom: 6px; }
+    .badge{ padding:.18rem .5rem; border-radius:999px; border:1px solid var(--ring); font-weight:600; }
+    .desc{ color:#d1d5db; line-height:1.5; }
+
+    /* tags */
+    .tags{ margin-top:10px; display:flex; gap:6px; flex-wrap: wrap; }
+    .tag{ font-size:.8rem; border:1px dashed var(--ring); color: var(--muted); padding:.2rem .5rem; border-radius:999px; }
+
+    /* Color accents por década */
+    .item[data-decade="1990"]::before{ border-color:#60a5fa; }
+    .item[data-decade="2000"]::before{ border-color:#22d3ee; }
+    .item[data-decade="2010"]::before{ border-color:#a78bfa; }
+    .item[data-decade="2020"]::before{ border-color:#34d399; }
+
+    /* Filtro por décadas con CSS puro */
+    /* Checkboxes invisibles al inicio */
+    .filters{ display:none; }
+    /* Estado por defecto: mostrar todo si no hay ningún filtro marcado */
+    body:not(:has(#d1990:checked, #d2000:checked, #d2010:checked, #d2020:checked)) .item{ display:block; }
+
+    /* Cuando hay filtros marcados, mostrar solo los que coinciden */
+    body:has(#d1990:checked) .item{ display:none; }
+    body:has(#d1990:checked) .item[data-decade="1990"]{ display:block; }
+
+    body:has(#d2000:checked) .item{ display:none; }
+    body:has(#d2000:checked) .item[data-decade="2000"]{ display:block; }
+
+    body:has(#d2010:checked) .item{ display:none; }
+    body:has(#d2010:checked) .item[data-decade="2010"]{ display:block; }
+
+    body:has(#d2020:checked) .item{ display:none; }
+    body:has(#d2020:checked) .item[data-decade="2020"]{ display:block; }
+
+    /* Mostrar múltiples décadas si se marcan varias */
+    body:has(#d1990:checked, #d2000:checked, #d2010:checked, #d2020:checked) .item{ display:none; }
+    body:has(#d1990:checked) .item[data-decade="1990"],
+    body:has(#d2000:checked) .item[data-decade="2000"],
+    body:has(#d2010:checked) .item[data-decade="2010"],
+    body:has(#d2020:checked) .item[data-decade="2020"]{ display:block; }
+
+    /* Indicadores de sección */
+    .marker{ position: sticky; top:64px; background: #0b1220aa; backdrop-filter: blur(6px); padding:6px 10px; border:1px solid var(--ring);
+      display:inline-flex; gap:8px; border-radius:12px; margin: 18px 0 8px; font-weight:700; color:var(--muted); }
+
+    /* Responsive */
+    @media (min-width: 820px){
+      .wrap{ padding-top: 40px; }
+      .controls .bar{ gap: 10px; }
+      .item{ padding: 16px 18px; }
+      .item h3{ font-size:1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">Línea del tiempo de redes sociales</div>
+      <p class="subtitle"> Se puede explorar entre las decadas principales. use los filtros por década  (puede seleccionar múltiples décadas).
+      </p>
+    </header>
+
+    <!-- Checkboxes ocultos que controlan los filtros (CSS puro con :has) -->
+    <div class="filters">
+      <input type="checkbox" id="d1990" />
+      <input type="checkbox" id="d2000" />
+      <input type="checkbox" id="d2010" />
+      <input type="checkbox" id="d2020" />
+    </div>
+
+    <div class="controls">
+      <div class="bar">
+        <label class="chip" data-for="d1990" for="d1990"><input type="checkbox" id="d1990">1990s</label>
+        <label class="chip" data-for="d2000" for="d2000"><input type="checkbox" id="d2000">2000s</label>
+        <label class="chip" data-for="d2010" for="d2010"><input type="checkbox" id="d2010">2010s</label>
+        <label class="chip" data-for="d2020" for="d2020"><input type="checkbox" id="d2020">2020s</label>
+        <span class="theme">
+          <label class="toggle" title="Modo compacto (solo CSS)">
+            <input type="checkbox" id="compact" />
+            <span class="switch"><span class="thumb"></span></span>
+            <span style="color:var(--muted); font-size:.9rem">Modo compacto</span>
+          </label>
+        </span>
+      </div>
+    </div>
+
+    <main class="timeline" id="inicio">
+      <!-- 1990s -->
+      <div class="marker" id="y1990">Década de 1990</div>
+
+      <div class="item" data-decade="1990">
+        <h3>1995 — Classmates.com</h3>
+        <div class="meta"><span class="badge">Conectar excompañeros</span><span class="badge">Pionera</span></div>
+        <p class="desc">Una de las primeras plataformas para reencontrar a antiguos compañeros de escuela en línea.</p>
+        <div class="tags"><span class="tag">búsqueda</span><span class="tag">contactos</span></div>
+      </div>
+
+      <div class="item" data-decade="1990">
+        <h3>1997 — SixDegrees</h3>
+        <div class="meta"><span class="badge">Perfil</span><span class="badge">Lista de amigos</span></div>
+        <p class="desc">Considerada por muchos como la primera red social “moderna”: permitía crear perfiles, conectar amigos y navegar la red de contactos.</p>
+        <div class="tags"><span class="tag">perfil</span><span class="tag">amigos</span></div>
+      </div>
+
+      <!-- 2000s -->
+      <div class="marker" id="y2000">Década de 2000</div>
+
+      <div class="item" data-decade="2000">
+        <h3>2002 — Friendster</h3>
+        <div class="meta"><span class="badge">Red de amigos</span><span class="badge">Popular temprana</span></div>
+        <p class="desc">Popularizó el concepto de red de amigos y testimonios, sentando bases para plataformas posteriores.</p>
+        <div class="tags"><span class="tag">amigos</span><span class="tag">testimonios</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2003 — MySpace</h3>
+        <div class="meta"><span class="badge">Música</span><span class="badge">Perfiles personalizables</span></div>
+        <p class="desc">Dominó gran parte de la década con perfiles altamente personalizables y fuerte escena musical independiente.</p>
+        <div class="tags"><span class="tag">música</span><span class="tag">personalización</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2003 — LinkedIn</h3>
+        <div class="meta"><span class="badge">Profesional</span><span class="badge">Networking</span></div>
+        <p class="desc">Red profesional enfocada en el empleo, el networking y la marca personal.</p>
+        <div class="tags"><span class="tag">empleo</span><span class="tag">cv</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2004 — Facebook</h3>
+        <div class="meta"><span class="badge">Perfiles reales</span><span class="badge">News Feed</span></div>
+        <p class="desc">Inició en universidades y se expandió al público general; redefinió la identidad real en línea y las redes a gran escala.</p>
+        <div class="tags"><span class="tag">identidad</span><span class="tag">feed</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2005 — YouTube</h3>
+        <div class="meta"><span class="badge">Video</span><span class="badge">UGC</span></div>
+        <p class="desc">Plataforma de video que impulsó el contenido generado por usuarios y la cultura de los creadores.</p>
+        <div class="tags"><span class="tag">video</span><span class="tag">creadores</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2006 — Twitter (X)</h3>
+        <div class="meta"><span class="badge">Microblogging</span><span class="badge">Tiempo real</span></div>
+        <p class="desc">Introdujo publicaciones cortas y un formato de conversación en tiempo real con alcance global.</p>
+        <div class="tags"><span class="tag">microblog</span><span class="tag">trending</span></div>
+      </div>
+
+      <div class="item" data-decade="2000">
+        <h3>2007 — Tumblr</h3>
+        <div class="meta"><span class="badge">Blog social</span><span class="badge">Creatividad</span></div>
+        <p class="desc">Plataforma híbrida entre blog y red social, popular en comunidades creativas y fandoms.</p>
+        <div class="tags"><span class="tag">blog</span><span class="tag">fandom</span></div>
+      </div>
+
+      <!-- 2010s -->
+      <div class="marker" id="y2010">Década de 2010</div>
+
+      <div class="item" data-decade="2010">
+        <h3>2010 — Instagram</h3>
+        <div class="meta"><span class="badge">Fotos</span><span class="badge">Filtros</span></div>
+        <p class="desc">Popularizó la fotografía móvil con filtros; luego incorporó historias, reels y mensajería.</p>
+        <div class="tags"><span class="tag">fotos</span><span class="tag">stories</span></div>
+      </div>
+
+      <div class="item" data-decade="2010">
+        <h3>2011 — Snapchat</h3>
+        <div class="meta"><span class="badge">Contenido efímero</span><span class="badge">AR</span></div>
+        <p class="desc">Mensajería visual efímera y lentes de realidad aumentada; influyó en el formato de historias.</p>
+        <div class="tags"><span class="tag">efímero</span><span class="tag">lentes</span></div>
+      </div>
+
+      <div class="item" data-decade="2010">
+        <h3>2011 — Google+</h3>
+        <div class="meta"><span class="badge">Círculos</span><span class="badge">Cerró en 2019</span></div>
+        <p class="desc">Intento de Google de competir con Facebook; introdujo la idea de "círculos" para gestionar audiencias.</p>
+        <div class="tags"><span class="tag">círculos</span><span class="tag">google</span></div>
+      </div>
+
+      <div class="item" data-decade="2010">
+        <h3>2016 — TikTok (Douyin/Musical.ly)</h3>
+        <div class="meta"><span class="badge">Vídeo corto</span><span class="badge">Algoritmo</span></div>
+        <p class="desc">Revolucionó el vídeo corto basado en recomendaciones personalizadas y tendencias musicales.</p>
+        <div class="tags"><span class="tag">shorts</span><span class="tag">tendencias</span></div>
+      </div>
+
+      <div class="item" data-decade="2010">
+        <h3>2017 — Discord</h3>
+        <div class="meta"><span class="badge">Comunidades</span><span class="badge">Chat/voz</span></div>
+        <p class="desc">Creció desde el gaming hacia comunidades temáticas con canales de texto, voz y video.</p>
+        <div class="tags"><span class="tag">comunidades</span><span class="tag">voz</span></div>
+      </div>
+
+      <div class="item" data-decade="2010">
+        <h3>2018 — Twitch</h3>
+        <div class="meta"><span class="badge">Streaming</span><span class="badge">Directo</span></div>
+        <p class="desc">Se consolidó como plataforma líder para transmisiones en vivo, especialmente juegos, música y charlas.</p>
+        <div class="tags"><span class="tag">stream</span><span class="tag">en vivo</span></div>
+      </div>
+
+      <!-- 2020s -->
+      <div class="marker" id="y2020">Década de 2020</div>
+
+      <div class="item" data-decade="2020">
+        <h3>2020 — Clubhouse</h3>
+        <div class="meta"><span class="badge">Audio social</span><span class="badge">Salas</span></div>
+        <p class="desc">Popularizó las salas de conversación por voz y el formato drop-in audio.</p>
+        <div class="tags"><span class="tag">audio</span><span class="tag">salas</span></div>
+      </div>
+
+      <div class="item" data-decade="2020">
+        <h3>2022 — BeReal</h3>
+        <div class="meta"><span class="badge">Autenticidad</span><span class="badge">Dos cámaras</span></div>
+        <p class="desc">Promueve fotos espontáneas en una ventana de tiempo diaria y usa ambas cámaras del móvil.</p>
+        <div class="tags"><span class="tag">espontáneo</span><span class="tag">diario</span></div>
+      </div>
+
+      <div class="item" data-decade="2020">
+        <h3>2023 — Threads (Meta)</h3>
+        <div class="meta"><span class="badge">Texto</span><span class="badge">IG graph</span></div>
+        <p class="desc">Lanzada por Meta como competidor de Twitter/X, integrándose al grafo social de Instagram.</p>
+        <div class="tags"><span class="tag">texto</span><span class="tag">instagram</span></div>
+      </div>
+
+    </main>
+  </div>
+
+  <style>
+    /* Modo compacto solo con CSS :has */
+    body:has(#compact:checked) .item{ padding:10px 12px; }
+    body:has(#compact:checked) .desc{ display:none; }
+    body:has(#compact:checked) .tags{ display:none; }
+    body:has(#compact:checked) .badge{ display:none; }
+  </style>
+</body>
+</html>
